@@ -15,9 +15,11 @@ from app.core.exceptions import PredictionError
 
 
 class ProteinStructurePredictor:
-    def __init__(self, use_gpu: Optional[bool] = None, mode: str = "light"):
+    def __init__(self, use_gpu: Optional[bool] = None, mode: str = "light", random_seed: int = 42):
         self.use_gpu = use_gpu if use_gpu is not None else settings.USE_GPU
         self.mode = mode
+        self.random_seed = random_seed
+        self._rng = np.random.default_rng(random_seed)
         self.device = self._get_device()
         self._model = None
     
@@ -77,9 +79,9 @@ class ProteinStructurePredictor:
         for i in range(seq_length):
             t = i * 2 * np.pi * turns / max(1, seq_length - 1)
             z = i * step / 4
-            coords[i, 0] = radius * np.cos(t) + np.random.normal(0, 0.3)
-            coords[i, 1] = radius * np.sin(t) + np.random.normal(0, 0.3)
-            coords[i, 2] = z + np.random.normal(0, 0.2)
+            coords[i, 0] = radius * np.cos(t) + self._rng.normal(0, 0.3)
+            coords[i, 1] = radius * np.sin(t) + self._rng.normal(0, 0.3)
+            coords[i, 2] = z + self._rng.normal(0, 0.2)
         
         return coords
     
@@ -108,7 +110,7 @@ class ProteinStructurePredictor:
     
     def _generate_plddt_scores(self, seq_length: int) -> np.ndarray:
         base_score = 70.0
-        variation = np.random.normal(0, 15, seq_length)
+        variation = self._rng.normal(0, 15, seq_length)
         scores = np.clip(base_score + variation, 20.0, 100.0)
         
         for i in range(seq_length):

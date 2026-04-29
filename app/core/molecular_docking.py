@@ -21,11 +21,14 @@ class MolecularDocking:
         self,
         vina_executable: Optional[str] = None,
         cpu: Optional[int] = None,
-        exhaustiveness: Optional[int] = None
+        exhaustiveness: Optional[int] = None,
+        random_seed: int = 42
     ):
         self.vina_executable = vina_executable or settings.VINA_EXECUTABLE
         self.cpu = cpu or settings.VINA_CPU
         self.exhaustiveness = exhaustiveness or settings.VINA_EXHAUSTIVENESS
+        self.random_seed = random_seed
+        self._rng = np.random.default_rng(random_seed)
         
         self._vina_available = self._check_vina_availability()
     
@@ -214,16 +217,16 @@ cpu = {self.cpu}
         size: Tuple[float, float, float],
         num_modes: int
     ) -> Dict[str, Any]:
-        base_affinity = -8.5 + np.random.normal(0, 1.5)
+        base_affinity = -8.5 + self._rng.normal(0, 1.5)
         
         all_poses = []
         for i in range(min(num_modes, 9)):
-            affinity = base_affinity + i * 0.5 + np.random.normal(0, 0.2)
+            affinity = base_affinity + i * 0.5 + self._rng.normal(0, 0.2)
             all_poses.append({
                 "mode": i + 1,
                 "affinity": round(affinity, 2),
-                "rmsd_lb": round(i * 1.2 + np.random.normal(0, 0.3), 2),
-                "rmsd_ub": round(i * 1.5 + np.random.normal(0, 0.4), 2)
+                "rmsd_lb": round(i * 1.2 + self._rng.normal(0, 0.3), 2),
+                "rmsd_ub": round(i * 1.5 + self._rng.normal(0, 0.4), 2)
             })
         
         mock_pdbqt = self._generate_mock_pdbqt_output(center)
@@ -254,9 +257,9 @@ cpu = {self.cpu}
         
         num_atoms = 20
         for i in range(num_atoms):
-            x = center[0] + np.random.uniform(-3, 3)
-            y = center[1] + np.random.uniform(-3, 3)
-            z = center[2] + np.random.uniform(-3, 3)
+            x = center[0] + self._rng.uniform(-3, 3)
+            y = center[1] + self._rng.uniform(-3, 3)
+            z = center[2] + self._rng.uniform(-3, 3)
             
             atom_names = ["C", "C", "C", "N", "O", "C", "C", "O", "N", "C",
                          "C", "C", "C", "O", "N", "C", "C", "C", "S", "O"]
@@ -292,9 +295,9 @@ cpu = {self.cpu}
             
             num_atoms = 20
             for i in range(num_atoms):
-                x = center[0] + np.random.uniform(-3, 3) + mode * 0.5
-                y = center[1] + np.random.uniform(-3, 3) + mode * 0.3
-                z = center[2] + np.random.uniform(-3, 3) + mode * 0.4
+                x = center[0] + self._rng.uniform(-3, 3) + mode * 0.5
+                y = center[1] + self._rng.uniform(-3, 3) + mode * 0.3
+                z = center[2] + self._rng.uniform(-3, 3) + mode * 0.4
                 
                 atom_names = ["C", "C", "C", "N", "O", "C", "C", "O", "N", "C",
                              "C", "C", "C", "O", "N", "C", "C", "C", "S", "O"]

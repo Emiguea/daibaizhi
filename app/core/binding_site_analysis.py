@@ -15,8 +15,9 @@ from app.core.exceptions import AnalysisError
 
 
 class BindingSiteAnalyzer:
-    def __init__(self):
-        pass
+    def __init__(self, random_seed: int = 42):
+        self.random_seed = random_seed
+        self._rng = np.random.default_rng(random_seed)
     
     def parse_pdb_coordinates(self, pdb_path: Path) -> Tuple[np.ndarray, List[Dict[str, Any]]]:
         coordinates = []
@@ -134,7 +135,7 @@ class BindingSiteAnalyzer:
         
         coords = np.array([r["coordinates"] for r in residues])
         
-        indices = np.random.choice(len(residues), num_clusters, replace=False)
+        indices = self._rng.choice(len(residues), num_clusters, replace=False)
         centers = coords[indices]
         
         for _ in range(10):
