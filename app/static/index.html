@@ -1,0 +1,1295 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>蛋白质结构预测与药物设计系统</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .sidebar {
+            min-height: 100vh;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+        }
+        .sidebar .nav-link {
+            color: rgba(255,255,255,0.8);
+            padding: 12px 20px;
+            border-radius: 8px;
+            margin: 4px 8px;
+            transition: all 0.3s;
+        }
+        .sidebar .nav-link:hover,
+        .sidebar .nav-link.active {
+            background: rgba(255,255,255,0.1);
+            color: #fff;
+        }
+        .main-content {
+            background: #f8f9fa;
+            min-height: 100vh;
+        }
+        .card {
+            border: none;
+            border-radius: 12px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+        }
+        .btn-primary:hover {
+            background: linear-gradient(135deg, #5a6fd6 0%, #6a4190 100%);
+        }
+        .status-badge {
+            font-size: 12px;
+            padding: 4px 10px;
+        }
+        .visualization-container {
+            background: #1a1a2e;
+            border-radius: 12px;
+            min-height: 400px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255,255,255,0.6);
+        }
+        .property-card {
+            background: linear-gradient(135deg, #667eea15 0%, #764ba215 100%);
+            border-radius: 8px;
+            padding: 16px;
+        }
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .loading-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(255,255,255,0.9);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+        }
+        .loading-spinner {
+            width: 50px;
+            height: 50px;
+            border: 4px solid #667eea;
+            border-top-color: transparent;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .affinity-bar {
+            height: 8px;
+            border-radius: 4px;
+            background: #e9ecef;
+            overflow: hidden;
+        }
+        .affinity-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.5s;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="text-center">
+            <div class="loading-spinner mx-auto mb-3"></div>
+            <p class="text-muted">处理中...</p>
+        </div>
+    </div>
+
+    <div class="container-fluid">
+        <div class="row">
+            <div class="col-md-2 sidebar p-0">
+                <div class="p-4 text-center">
+                    <div class="logo mb-2">ProteinFlow</div>
+                    <small class="text-white-50">蛋白质结构预测与药物设计</small>
+                </div>
+                <nav class="nav flex-column px-2">
+                    <a class="nav-link active" href="#" onclick="showSection('dashboard')">
+                        <svg class="bi me-2" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M8 15A7 7 0 1 1 8 1a7 7 0 0 1 0 14zm0 1A8 8 0 1 0 8 0a8 8 0 0 0 0 16z"/>
+                            <path d="M7.002 11a1 1 0 1 1 2 0 1 1 0 0 1-2 0zM7.1 4.995a.905.905 0 1 1 1.8 0l-.35 3.507a.552.552 0 0 1-1.1 0L7.1 4.995z"/>
+                        </svg>
+                        仪表盘
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('protein')">
+                        <svg class="bi me-2" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12zM2 0a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V2a2 2 0 0 0-2-2H2z"/>
+                        </svg>
+                        蛋白质预测
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('ligand')">
+                        <svg class="bi me-2" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zM4.5 7.5a.5.5 0 0 0 0 1h5.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 1 0-.708.708L10.293 7.5H4.5z"/>
+                        </svg>
+                        配体处理
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('binding-site')">
+                        <svg class="bi me-2" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>
+                        </svg>
+                        结合位点分析
+                    </a>
+                    <a class="nav-link" href="#" onclick="showSection('docking')">
+                        <svg class="bi me-2" width="16" height="16" fill="currentColor" viewBox="0 0 16 16">
+                            <path d="M1 2.828c.885-.37 2.154-.769 3.388-.893 1.33-.134 2.458.063 3.112.752v9.746c-.935-.53-2.12-.603-3.213-.493-1.18.12-2.37.461-3.287.811V2.828zm7.5-.141c.654-.689 1.782-.886 3.112-.752 1.234.124 2.503.523 3.388.893v9.923c-.918-.35-2.107-.692-3.287-.81-1.094-.111-2.278-.039-3.213.492V2.687zM8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 0 0 0 2.5v11a.5.5 0 0 0 .707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 0 0 .78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783z"/>
+                        </svg>
+                        分子对接
+                    </a>
+                </nav>
+            </div>
+            <div class="col-md-10 main-content">
+                <div class="p-4">
+                    <section id="dashboard-section" class="content-section">
+                        <h2 class="mb-4">仪表盘</h2>
+                        <div class="row">
+                            <div class="col-md-3 mb-4">
+                                <div class="card p-4">
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-primary bg-opacity-10 p-3 me-3">
+                                            <svg class="text-primary" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                                <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h5 class="mb-0" id="proteinCount">0</h5>
+                                            <small class="text-muted">蛋白质</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="card p-4">
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-success bg-opacity-10 p-3 me-3">
+                                            <svg class="text-success" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                                <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zM4.5 7.5a.5.5 0 0 0 0 1h5.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 1 0-.708.708L10.293 7.5H4.5z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h5 class="mb-0" id="ligandCount">0</h5>
+                                            <small class="text-muted">配体分子</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="card p-4">
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-warning bg-opacity-10 p-3 me-3">
+                                            <svg class="text-warning" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                                <path d="M1 2.828c.885-.37 2.154-.769 3.388-.893 1.33-.134 2.458.063 3.112.752v9.746c-.935-.53-2.12-.603-3.213-.493-1.18.12-2.37.461-3.287.811V2.828zm7.5-.141c.654-.689 1.782-.886 3.112-.752 1.234.124 2.503.523 3.388.893v9.923c-.918-.35-2.107-.692-3.287-.81-1.094-.111-2.278-.039-3.213.492V2.687zM8 1.783C7.015.936 5.587.81 4.287.94c-1.514.153-3.042.672-3.994 1.105A.5.5 0 0 0 0 2.5v11a.5.5 0 0 0 .707.455c.882-.4 2.303-.881 3.68-1.02 1.409-.142 2.59.087 3.223.877a.5.5 0 0 0 .78 0c.633-.79 1.814-1.019 3.222-.877 1.378.139 2.8.62 3.681 1.02A.5.5 0 0 0 16 13.5v-11a.5.5 0 0 0-.293-.455c-.952-.433-2.48-.952-3.994-1.105C10.413.809 8.985.936 8 1.783z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h5 class="mb-0" id="dockingCount">0</h5>
+                                            <small class="text-muted">对接任务</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3 mb-4">
+                                <div class="card p-4">
+                                    <div class="d-flex align-items-center">
+                                        <div class="rounded-circle bg-info bg-opacity-10 p-3 me-3">
+                                            <svg class="text-info" width="24" height="24" fill="currentColor" viewBox="0 0 16 16">
+                                                <path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/>
+                                            </svg>
+                                        </div>
+                                        <div>
+                                            <h5 class="mb-0" id="siteCount">0</h5>
+                                            <small class="text-muted">结合位点分析</small>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4 mt-4">
+                            <h5 class="mb-3">快速开始</h5>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="card p-3 bg-light border-0">
+                                        <h6>1. 输入蛋白质序列</h6>
+                                        <p class="small text-muted mb-0">输入氨基酸序列进行三维结构预测</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card p-3 bg-light border-0">
+                                        <h6>2. 准备配体分子</h6>
+                                        <p class="small text-muted mb-0">通过 SMILES 字符串生成小分子构象</p>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="card p-3 bg-light border-0">
+                                        <h6>3. 执行分子对接</h6>
+                                        <p class="small text-muted mb-0">分析结合位点并预测结合亲和力</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="protein-section" class="content-section d-none">
+                        <h2 class="mb-4">蛋白质结构预测</h2>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card p-4 mb-4">
+                                    <h5 class="mb-3">输入蛋白质序列</h5>
+                                    <form id="proteinForm">
+                                        <div class="mb-3">
+                                            <label class="form-label">蛋白质名称</label>
+                                            <input type="text" class="form-control" id="proteinName" placeholder="例如: MyProtein" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">氨基酸序列</label>
+                                            <textarea class="form-control" id="proteinSequence" rows="6" placeholder="输入氨基酸序列 (A-Z)..." required></textarea>
+                                            <small class="text-muted">支持单字母氨基酸代码: ACDEFGHIKLMNPQRSTVWY</small>
+                                        </div>
+                                        <div class="mb-3">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fillExampleSequence()">
+                                                使用示例序列
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary me-2" onclick="analyzeSequence()">
+                                            分析序列统计
+                                        </button>
+                                        <button type="submit" class="btn btn-primary">
+                                            预测三维结构
+                                        </button>
+                                    </form>
+                                </div>
+                                <div class="card p-4" id="sequenceStatsCard" style="display: none;">
+                                    <h5 class="mb-3">序列统计</h5>
+                                    <div id="sequenceStats"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card p-4">
+                                    <h5 class="mb-3">结构可视化</h5>
+                                    <div class="visualization-container" id="proteinVisualization">
+                                        <div class="text-center">
+                                            <svg class="mb-3" width="64" height="64" fill="currentColor" viewBox="0 0 16 16" style="opacity: 0.3;">
+                                                <path d="M14 1a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H2a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1h12z"/>
+                                            </svg>
+                                            <p>输入序列并执行预测以查看结构</p>
+                                        </div>
+                                    </div>
+                                    <div id="proteinResults" style="display: none;" class="mt-3">
+                                        <h6>预测结果</h6>
+                                        <div id="proteinResultDetails"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4 mt-4">
+                            <h5 class="mb-3">历史记录</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>名称</th>
+                                            <th>序列长度</th>
+                                            <th>状态</th>
+                                            <th>置信度</th>
+                                            <th>创建时间</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="proteinHistory">
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted">暂无历史记录</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="ligand-section" class="content-section d-none">
+                        <h2 class="mb-4">配体处理</h2>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card p-4 mb-4">
+                                    <h5 class="mb-3">输入配体信息</h5>
+                                    <form id="ligandForm">
+                                        <div class="mb-3">
+                                            <label class="form-label">配体名称</label>
+                                            <input type="text" class="form-control" id="ligandName" placeholder="例如: Aspirin" required>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">SMILES 字符串</label>
+                                            <textarea class="form-control" id="ligandSmiles" rows="3" placeholder="输入 SMILES 字符串..." required></textarea>
+                                            <small class="text-muted">例如: CC(=O)OC1=CC=CC=C1C(=O)O (阿司匹林)</small>
+                                        </div>
+                                        <div class="mb-3">
+                                            <button type="button" class="btn btn-outline-secondary btn-sm" onclick="fillExampleSmiles()">
+                                                使用示例 SMILES
+                                            </button>
+                                        </div>
+                                        <button type="button" class="btn btn-outline-secondary me-2" onclick="calculateProperties()">
+                                            计算分子性质
+                                        </button>
+                                        <button type="submit" class="btn btn-primary">
+                                            生成构象
+                                        </button>
+                                    </form>
+                                </div>
+                                <div class="card p-4" id="ligandPropertiesCard" style="display: none;">
+                                    <h5 class="mb-3">分子性质</h5>
+                                    <div id="ligandProperties"></div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card p-4">
+                                    <h5 class="mb-3">分子可视化</h5>
+                                    <div class="visualization-container" id="ligandVisualization">
+                                        <div class="text-center">
+                                            <svg class="mb-3" width="64" height="64" fill="currentColor" viewBox="0 0 16 16" style="opacity: 0.3;">
+                                                <path d="M8 0a8 8 0 1 0 0 16A8 8 0 0 0 8 0zM4.5 7.5a.5.5 0 0 0 0 1h5.793l-2.147 2.146a.5.5 0 0 0 .708.708l3-3a.5.5 0 0 0 0-.708l-3-3a.5.5 0 1 0-.708.708L10.293 7.5H4.5z"/>
+                                            </svg>
+                                            <p>输入 SMILES 以查看分子结构</p>
+                                        </div>
+                                    </div>
+                                    <div id="ligandResults" style="display: none;" class="mt-3">
+                                        <h6>处理结果</h6>
+                                        <div id="ligandResultDetails"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4 mt-4">
+                            <h5 class="mb-3">配体库</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>名称</th>
+                                            <th>分子式</th>
+                                            <th>分子量</th>
+                                            <th>LogP</th>
+                                            <th>类药性</th>
+                                            <th>创建时间</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="ligandLibrary">
+                                        <tr>
+                                            <td colspan="7" class="text-center text-muted">暂无配体</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="binding-site-section" class="content-section d-none">
+                        <h2 class="mb-4">结合位点分析</h2>
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="card p-4">
+                                    <h5 class="mb-3">选择蛋白质</h5>
+                                    <form id="bindingSiteForm">
+                                        <div class="mb-3">
+                                            <label class="form-label">蛋白质</label>
+                                            <select class="form-select" id="siteProteinSelect" required>
+                                                <option value="">请选择已预测的蛋白质...</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <div class="form-check">
+                                                <input class="form-check-input" type="checkbox" id="autoDetectSite" checked>
+                                                <label class="form-check-label" for="autoDetectSite">
+                                                    自动检测潜在结合位点
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div id="manualSiteInput" style="display: none;">
+                                            <h6 class="mb-2">手动指定中心坐标</h6>
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">X</label>
+                                                    <input type="number" class="form-control" id="siteCenterX" step="0.001">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Y</label>
+                                                    <input type="number" class="form-control" id="siteCenterY" step="0.001">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <label class="form-label small">Z</label>
+                                                    <input type="number" class="form-control" id="siteCenterZ" step="0.001">
+                                                </div>
+                                            </div>
+                                            <div class="mt-2">
+                                                <label class="form-label small">搜索半径 (Å)</label>
+                                                <input type="number" class="form-control" id="siteRadius" value="10" step="0.5">
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary mt-3">
+                                            分析结合位点
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="col-md-7">
+                                <div class="card p-4">
+                                    <h5 class="mb-3">分析结果</h5>
+                                    <div id="bindingSiteResults">
+                                        <div class="text-center text-muted py-5">
+                                            <p>选择蛋白质并执行分析</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4 mt-4">
+                            <h5 class="mb-3">分析历史</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>蛋白质</th>
+                                            <th>中心坐标</th>
+                                            <th>口袋分数</th>
+                                            <th>可药性分数</th>
+                                            <th>残基数</th>
+                                            <th>创建时间</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="bindingSiteHistory">
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted">暂无分析记录</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section id="docking-section" class="content-section d-none">
+                        <h2 class="mb-4">分子对接</h2>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card p-4 mb-4">
+                                    <h5 class="mb-3">对接配置</h5>
+                                    <form id="dockingForm">
+                                        <div class="mb-3">
+                                            <label class="form-label">选择蛋白质</label>
+                                            <select class="form-select" id="dockingProteinSelect" required>
+                                                <option value="">请选择已预测的蛋白质...</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">选择配体</label>
+                                            <select class="form-select" id="dockingLigandSelect" required>
+                                                <option value="">请选择已处理的配体...</option>
+                                            </select>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">网格中心</label>
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridCenterX" placeholder="X" step="0.001">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridCenterY" placeholder="Y" step="0.001">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridCenterZ" placeholder="Z" step="0.001">
+                                                </div>
+                                            </div>
+                                            <small class="text-muted">留空将使用结合位点分析结果自动确定</small>
+                                        </div>
+                                        <div class="mb-3">
+                                            <label class="form-label">网格大小 (Å)</label>
+                                            <div class="row">
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridSizeX" value="20" min="10" max="50">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridSizeY" value="20" min="10" max="50">
+                                                </div>
+                                                <div class="col-md-4">
+                                                    <input type="number" class="form-control" id="gridSizeZ" value="20" min="10" max="50">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <label class="form-label">搜索详尽度</label>
+                                                <input type="number" class="form-control" id="exhaustiveness" value="8" min="1" max="64">
+                                                <small class="text-muted">值越大越精确但越慢</small>
+                                            </div>
+                                            <div class="col-md-6">
+                                                <label class="form-label">输出构象数</label>
+                                                <input type="number" class="form-control" id="numModes" value="9" min="1" max="20">
+                                            </div>
+                                        </div>
+                                        <button type="submit" class="btn btn-primary mt-3 w-100">
+                                            执行分子对接
+                                        </button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="card p-4">
+                                    <h5 class="mb-3">对接结果</h5>
+                                    <div id="dockingResults">
+                                        <div class="text-center text-muted py-5">
+                                            <p>配置参数并执行对接</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card p-4 mt-4">
+                            <h5 class="mb-3">对接历史</h5>
+                            <div class="table-responsive">
+                                <table class="table table-hover">
+                                    <thead>
+                                        <tr>
+                                            <th>蛋白质</th>
+                                            <th>配体</th>
+                                            <th>结合亲和力</th>
+                                            <th>状态</th>
+                                            <th>创建时间</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="dockingHistory">
+                                        <tr>
+                                            <td colspan="6" class="text-center text-muted">暂无对接记录</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API_BASE = '/api/v1';
+
+        function showSection(sectionName) {
+            document.querySelectorAll('.content-section').forEach(s => s.classList.add('d-none'));
+            document.getElementById(sectionName + '-section').classList.remove('d-none');
+            
+            document.querySelectorAll('.sidebar .nav-link').forEach(link => {
+                link.classList.remove('active');
+                if (link.onclick && link.onclick.toString().includes(sectionName)) {
+                    link.classList.add('active');
+                }
+            });
+
+            if (sectionName === 'dashboard') {
+                loadDashboardStats();
+            } else if (sectionName === 'protein') {
+                loadProteinHistory();
+            } else if (sectionName === 'ligand') {
+                loadLigandLibrary();
+            } else if (sectionName === 'binding-site') {
+                loadProteinSelects();
+                loadBindingSiteHistory();
+            } else if (sectionName === 'docking') {
+                loadProteinSelects();
+                loadLigandSelects();
+                loadDockingHistory();
+            }
+        }
+
+        function showLoading(show) {
+            document.getElementById('loadingOverlay').style.display = show ? 'flex' : 'none';
+        }
+
+        async function apiRequest(url, options = {}) {
+            try {
+                const response = await fetch(API_BASE + url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options,
+                    body: options.body ? JSON.stringify(options.body) : undefined
+                });
+
+                if (!response.ok) {
+                    const error = await response.json().catch(() => ({}));
+                    throw new Error(error.detail || `HTTP ${response.status}`);
+                }
+
+                return response.json();
+            } catch (error) {
+                console.error('API Error:', error);
+                throw error;
+            }
+        }
+
+        async function loadDashboardStats() {
+            try {
+                const [proteins, ligands, docking, sites] = await Promise.all([
+                    apiRequest('/proteins?limit=1'),
+                    apiRequest('/ligands?limit=1'),
+                    apiRequest('/docking?limit=1'),
+                    apiRequest('/binding-sites?limit=1')
+                ]);
+                
+                document.getElementById('proteinCount').textContent = proteins.length;
+                document.getElementById('ligandCount').textContent = ligands.length;
+                document.getElementById('dockingCount').textContent = docking.length;
+                document.getElementById('siteCount').textContent = sites.length;
+            } catch (error) {
+                console.error('Failed to load stats:', error);
+            }
+        }
+
+        function fillExampleSequence() {
+            const examples = [
+                "MVLSPADKTNVKAAWGKVGAHAGEYGAEALERMFLSFPTTKTYFPHFDLSHGSAQVKGHGKKVADALTNAVAHVDDMPNALSALSDLHAHKLRVDPVNFKLLSHCLLVTLAAHLPAEFTPAVHASLDKFLASVSTVLTSKYR",
+                "MKWVTFISLLLLFSSAYSRGVFRRDTHKSEIAHRFKDLGEEHFKGLVLIAFSQYLQQCPFDEHVKLVNELTEFAKTCVADESHAGCEKSLHTLFGDELCKVASLRETYGDMADCCEKQEPERNECFLSHKDDSPDLPKLKPDPNTLCDEFKADEKKFWGKYLYEIARRHPYFYAPELLYYANKYNGVFQECCQAEDKGACLLPKIETMREKVLASSARQRLRCASIQKFGERALKAWSVARLSQKFPKAEFVEVTKLVTDLTKVHKECCHGDLLECADDRADLAKYICDNQDTISSKLKECCDKPLLEKSHCIAEVEKDAIPENLPPLTADFAEDKDVCKNYQEAKDAFLGSFLYEYSRRHPEYAVSVLLRLAKEYEATLEECCAKDDPHACYSTVFDKLKHLVDEPQNLIKQNCDQFEKLGEYGFQNALIVRYTRKVPQVSTPTLVEVSRSLGKVGTRCCTKPESERMPCTEDYLSLILNRLCVLHEKTPVSEKVTKCCTESLVNRRPCFSALTPDETYVPKAFDEKLFTFHADICTLPDTEKQIKKQTALVELLKHKPKATEEQLKTVMENFVAFVDKCCAADDKEACFAVEGPKLVVSTQTALA"
+            ];
+            document.getElementById('proteinSequence').value = examples[Math.floor(Math.random() * examples.length)];
+        }
+
+        async function analyzeSequence() {
+            const name = document.getElementById('proteinName').value || 'Test';
+            const sequence = document.getElementById('proteinSequence').value;
+
+            if (!sequence) {
+                alert('请输入蛋白质序列');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const stats = await apiRequest('/proteins/analyze-sequence', {
+                    method: 'POST',
+                    body: { name, sequence }
+                });
+
+                const statsHtml = `
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">序列长度</small>
+                                <h5 class="mb-0">${stats.length} 个残基</h5>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">估算分子量</small>
+                                <h5 class="mb-0">${stats.molecular_weight_estimate} Da</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">疏水残基</small>
+                                <h6 class="mb-0">${stats.hydrophobic_residues}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">亲水残基</small>
+                                <h6 class="mb-0">${stats.hydrophilic_residues}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">极性残基</small>
+                                <h6 class="mb-0">${stats.polar_residues}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">带电残基</small>
+                                <h6 class="mb-0">${stats.charged_residues}</h6>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                document.getElementById('sequenceStats').innerHTML = statsHtml;
+                document.getElementById('sequenceStatsCard').style.display = 'block';
+            } catch (error) {
+                alert('分析失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        document.getElementById('proteinForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('proteinName').value;
+            const sequence = document.getElementById('proteinSequence').value;
+
+            if (!name || !sequence) {
+                alert('请填写完整信息');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const protein = await apiRequest('/proteins/', {
+                    method: 'POST',
+                    body: { name, sequence }
+                });
+
+                const prediction = await apiRequest(`/proteins/${protein.id}/predict`, {
+                    method: 'POST'
+                });
+
+                const vizHtml = `
+                    <div class="text-center text-white">
+                        <div class="mb-3">
+                            <h6>蛋白质结构已预测</h6>
+                            <p class="text-white-50 small">ID: ${protein.id}</p>
+                        </div>
+                        <div class="d-flex justify-content-center flex-wrap gap-2">
+                            <span class="badge bg-primary">残基: ${protein.sequence_length}</span>
+                            <span class="badge bg-success">置信度: ${(prediction.confidence_score || 0).toFixed(1)}%</span>
+                        </div>
+                        <p class="mt-3 small text-white-50">PDB 文件已保存</p>
+                    </div>
+                `;
+
+                document.getElementById('proteinVisualization').innerHTML = vizHtml;
+                document.getElementById('proteinResults').style.display = 'block';
+                document.getElementById('proteinResultDetails').innerHTML = `
+                    <p><strong>状态:</strong> <span class="badge bg-success">${prediction.status}</span></p>
+                    <p><strong>置信度分数:</strong> ${(prediction.confidence_score || 0).toFixed(2)}%</p>
+                    <p><strong>PDB 文件:</strong> ${prediction.pdb_file || '已保存'}</p>
+                `;
+
+                loadProteinHistory();
+                loadDashboardStats();
+            } catch (error) {
+                alert('预测失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        async function loadProteinHistory() {
+            try {
+                const proteins = await apiRequest('/proteins?limit=20');
+                const tbody = document.getElementById('proteinHistory');
+
+                if (proteins.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无历史记录</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = proteins.map(p => `
+                    <tr>
+                        <td>${p.name}</td>
+                        <td>${p.sequence_length}</td>
+                        <td><span class="badge ${p.prediction_status === 'completed' ? 'bg-success' : p.prediction_status === 'failed' ? 'bg-danger' : 'bg-warning'}">${p.prediction_status}</span></td>
+                        <td>${p.confidence_score ? p.confidence_score.toFixed(1) + '%' : '-'}</td>
+                        <td>${new Date(p.created_at).toLocaleString('zh-CN')}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteProtein(${p.id})">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load proteins:', error);
+            }
+        }
+
+        async function deleteProtein(id) {
+            if (!confirm('确定要删除此蛋白质吗？')) return;
+            try {
+                await apiRequest(`/proteins/${id}`, { method: 'DELETE' });
+                loadProteinHistory();
+                loadDashboardStats();
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+
+        function fillExampleSmiles() {
+            const examples = [
+                "CC(=O)OC1=CC=CC=C1C(=O)O",
+                "CN1C=NC2=C1C(=O)N(C(=O)N2C)C",
+                "CC(C)NCC(O)COC1=CC=C(C=C1)C(C)C"
+            ];
+            document.getElementById('ligandSmiles').value = examples[Math.floor(Math.random() * examples.length)];
+        }
+
+        async function calculateProperties() {
+            const name = document.getElementById('ligandName').value || 'Test';
+            const smiles = document.getElementById('ligandSmiles').value;
+
+            if (!smiles) {
+                alert('请输入 SMILES 字符串');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const props = await apiRequest('/ligands/calculate-properties', {
+                    method: 'POST',
+                    body: { name, smiles }
+                });
+
+                const propsHtml = `
+                    <div class="row">
+                        <div class="col-md-4">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">分子量</small>
+                                <h6 class="mb-0">${props.molecular_weight.toFixed(2)} Da</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">LogP</small>
+                                <h6 class="mb-0">${props.logp.toFixed(2)}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">分子式</small>
+                                <h6 class="mb-0">${props.formula}</h6>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">HBA</small>
+                                <h6 class="mb-0">${props.hba}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">HBD</small>
+                                <h6 class="mb-0">${props.hbd}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">可旋转键</small>
+                                <h6 class="mb-0">${props.rotatable_bonds}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="property-card">
+                                <small class="text-muted">类药性</small>
+                                <h6 class="mb-0">${props.is_drug_like ? '✓' : '✗'}</h6>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-2">
+                        <small class="text-muted">Lipinski 违规数: ${props.lipinski_violations}</small>
+                    </div>
+                `;
+
+                document.getElementById('ligandProperties').innerHTML = propsHtml;
+                document.getElementById('ligandPropertiesCard').style.display = 'block';
+            } catch (error) {
+                alert('计算失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        document.getElementById('ligandForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const name = document.getElementById('ligandName').value;
+            const smiles = document.getElementById('ligandSmiles').value;
+
+            if (!name || !smiles) {
+                alert('请填写完整信息');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                const ligand = await apiRequest('/ligands/', {
+                    method: 'POST',
+                    body: { name, smiles }
+                });
+
+                const vizHtml = `
+                    <div class="text-center text-white">
+                        <div class="mb-3">
+                            <h6>配体已处理</h6>
+                            <p class="text-white-50 small">ID: ${ligand.id}</p>
+                        </div>
+                        <div class="d-flex justify-content-center flex-wrap gap-2">
+                            <span class="badge bg-primary">${ligand.formula}</span>
+                            <span class="badge bg-success">${ligand.molecular_weight?.toFixed(2)} Da</span>
+                        </div>
+                        <p class="mt-3 small text-white-50">SDF 和 PDBQT 文件已生成</p>
+                    </div>
+                `;
+
+                document.getElementById('ligandVisualization').innerHTML = vizHtml;
+                document.getElementById('ligandResults').style.display = 'block';
+                document.getElementById('ligandResultDetails').innerHTML = `
+                    <p><strong>LogP:</strong> ${ligand.logp?.toFixed(2) || '-'}</p>
+                    <p><strong>HBA/HBD:</strong> ${ligand.hba || '-'}/${ligand.hbd || '-'}</p>
+                `;
+
+                loadLigandLibrary();
+                loadDashboardStats();
+            } catch (error) {
+                alert('处理失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        async function loadLigandLibrary() {
+            try {
+                const ligands = await apiRequest('/ligands?limit=20');
+                const tbody = document.getElementById('ligandLibrary');
+
+                if (ligands.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted">暂无配体</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = ligands.map(l => `
+                    <tr>
+                        <td>${l.name}</td>
+                        <td>${l.formula || '-'}</td>
+                        <td>${l.molecular_weight?.toFixed(2) || '-'}</td>
+                        <td>${l.logp?.toFixed(2) || '-'}</td>
+                        <td><span class="badge bg-info">已准备</span></td>
+                        <td>${new Date(l.created_at).toLocaleString('zh-CN')}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteLigand(${l.id})">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load ligands:', error);
+            }
+        }
+
+        async function deleteLigand(id) {
+            if (!confirm('确定要删除此配体吗？')) return;
+            try {
+                await apiRequest(`/ligands/${id}`, { method: 'DELETE' });
+                loadLigandLibrary();
+                loadDashboardStats();
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+
+        document.getElementById('autoDetectSite').addEventListener('change', function() {
+            document.getElementById('manualSiteInput').style.display = this.checked ? 'none' : 'block';
+        });
+
+        async function loadProteinSelects() {
+            try {
+                const proteins = await apiRequest('/proteins?limit=100');
+                const completedProteins = proteins.filter(p => p.prediction_status === 'completed');
+                
+                const siteSelect = document.getElementById('siteProteinSelect');
+                const dockingProteinSelect = document.getElementById('dockingProteinSelect');
+                
+                const optionsHtml = completedProteins.length > 0 
+                    ? '<option value="">请选择...</option>' + completedProteins.map(p => 
+                        `<option value="${p.id}">${p.name} (${p.sequence_length} aa)</option>`
+                      ).join('')
+                    : '<option value="">暂无已预测的蛋白质</option>';
+                
+                siteSelect.innerHTML = optionsHtml;
+                dockingProteinSelect.innerHTML = optionsHtml;
+            } catch (error) {
+                console.error('Failed to load proteins:', error);
+            }
+        }
+
+        async function loadLigandSelects() {
+            try {
+                const ligands = await apiRequest('/ligands?limit=100');
+                const select = document.getElementById('dockingLigandSelect');
+                
+                const optionsHtml = ligands.length > 0 
+                    ? '<option value="">请选择...</option>' + ligands.map(l => 
+                        `<option value="${l.id}">${l.name} (${l.formula || l.molecular_weight})</option>`
+                      ).join('')
+                    : '<option value="">暂无已处理的配体</option>';
+                
+                select.innerHTML = optionsHtml;
+            } catch (error) {
+                console.error('Failed to load ligands:', error);
+            }
+        }
+
+        document.getElementById('bindingSiteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const proteinId = document.getElementById('siteProteinSelect').value;
+            const autoDetect = document.getElementById('autoDetectSite').checked;
+
+            if (!proteinId) {
+                alert('请选择蛋白质');
+                return;
+            }
+
+            showLoading(true);
+            try {
+                let body = { protein_id: parseInt(proteinId) };
+                
+                if (!autoDetect) {
+                    const x = parseFloat(document.getElementById('siteCenterX').value);
+                    const y = parseFloat(document.getElementById('siteCenterY').value);
+                    const z = parseFloat(document.getElementById('siteCenterZ').value);
+                    const radius = parseFloat(document.getElementById('siteRadius').value);
+                    
+                    if (!isNaN(x) && !isNaN(y) && !isNaN(z)) {
+                        body = {
+                            ...body,
+                            center_x: x,
+                            center_y: y,
+                            center_z: z,
+                            radius: radius
+                        };
+                    }
+                }
+
+                const result = await apiRequest('/binding-sites/', {
+                    method: 'POST',
+                    body
+                });
+
+                const resultsHtml = `
+                    <div class="alert alert-success">
+                        <strong>结合位点分析完成!</strong>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">口袋分数</small>
+                                <h5 class="mb-0">${(result.pocket_score || 0).toFixed(3)}</h5>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="property-card mb-2">
+                                <small class="text-muted">可药性分数</small>
+                                <h5 class="mb-0">${(result.druggability_score || 0).toFixed(3)}</h5>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row mt-2">
+                        <div class="col-md-4">
+                            <div class="property-card">
+                                <small class="text-muted">中心 X</small>
+                                <h6 class="mb-0">${result.center_x.toFixed(3)}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="property-card">
+                                <small class="text-muted">中心 Y</small>
+                                <h6 class="mb-0">${result.center_y.toFixed(3)}</h6>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <div class="property-card">
+                                <small class="text-muted">中心 Z</small>
+                                <h6 class="mb-0">${result.center_z.toFixed(3)}</h6>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3">
+                        <p><strong>残基数:</strong> ${result.num_residues || '-'}</p>
+                        <p><strong>疏水性:</strong> ${result.hydrophobicity?.toFixed(3) || '-'}</p>
+                    </div>
+                `;
+
+                document.getElementById('bindingSiteResults').innerHTML = resultsHtml;
+                loadBindingSiteHistory();
+                loadDashboardStats();
+            } catch (error) {
+                alert('分析失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        async function loadBindingSiteHistory() {
+            try {
+                const sites = await apiRequest('/binding-sites?limit=20');
+                const tbody = document.getElementById('bindingSiteHistory');
+
+                if (sites.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无分析记录</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = sites.map(s => `
+                    <tr>
+                        <td>#${s.protein_id}</td>
+                        <td>(${s.center_x.toFixed(1)}, ${s.center_y.toFixed(1)}, ${s.center_z.toFixed(1)})</td>
+                        <td>${s.pocket_score?.toFixed(3) || '-'}</td>
+                        <td>${s.druggability_score?.toFixed(3) || '-'}</td>
+                        <td>${s.num_residues || '-'}</td>
+                        <td>${new Date(s.created_at).toLocaleString('zh-CN')}</td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load binding sites:', error);
+            }
+        }
+
+        document.getElementById('dockingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const proteinId = document.getElementById('dockingProteinSelect').value;
+            const ligandId = document.getElementById('dockingLigandSelect').value;
+
+            if (!proteinId || !ligandId) {
+                alert('请选择蛋白质和配体');
+                return;
+            }
+
+            const body = {
+                protein_id: parseInt(proteinId),
+                ligand_id: parseInt(ligandId),
+                size_x: parseFloat(document.getElementById('gridSizeX').value) || 20,
+                size_y: parseFloat(document.getElementById('gridSizeY').value) || 20,
+                size_z: parseFloat(document.getElementById('gridSizeZ').value) || 20,
+                exhaustiveness: parseInt(document.getElementById('exhaustiveness').value) || 8,
+                num_modes: parseInt(document.getElementById('numModes').value) || 9
+            };
+
+            const cx = document.getElementById('gridCenterX').value;
+            const cy = document.getElementById('gridCenterY').value;
+            const cz = document.getElementById('gridCenterZ').value;
+
+            if (cx && cy && cz) {
+                body.center_x = parseFloat(cx);
+                body.center_y = parseFloat(cy);
+                body.center_z = parseFloat(cz);
+            }
+
+            showLoading(true);
+            try {
+                const result = await apiRequest('/docking/', {
+                    method: 'POST',
+                    body
+                });
+
+                let resultsHtml = '';
+                
+                if (result.status === 'completed') {
+                    resultsHtml = `
+                        <div class="alert alert-success">
+                            <strong>分子对接完成!</strong>
+                        </div>
+                        <div class="text-center mb-4">
+                            <h3 class="mb-0">${result.binding_affinity?.toFixed(2) || '-'} kcal/mol</h3>
+                            <small class="text-muted">结合亲和力</small>
+                        </div>
+                        <div class="affinity-bar mb-4">
+                            <div class="affinity-fill" style="width: ${Math.min(100, Math.abs(result.binding_affinity || 0) * 10)}%; background: ${(result.binding_affinity || 0) <= -7 ? '#28a745' : (result.binding_affinity || 0) <= -5 ? '#ffc107' : '#dc3545'}"></div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="property-card mb-2">
+                                    <small class="text-muted">RMSD LB</small>
+                                    <h6 class="mb-0">${result.rmsd_lb?.toFixed(2) || '-'} Å</h6>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="property-card mb-2">
+                                    <small class="text-muted">RMSD UB</small>
+                                    <h6 class="mb-0">${result.rmsd_ub?.toFixed(2) || '-'} Å</h6>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="mt-3"><strong>结合质量:</strong> 
+                            ${(result.binding_affinity || 0) <= -7 ? '<span class="badge bg-success">良好</span>' : 
+                              (result.binding_affinity || 0) <= -5 ? '<span class="badge bg-warning">中等</span>' : 
+                              '<span class="badge bg-danger">较弱</span>'}
+                        </p>
+                    `;
+                } else if (result.status === 'failed') {
+                    resultsHtml = `
+                        <div class="alert alert-danger">
+                            <strong>对接失败:</strong> ${result.error_message || '未知错误'}
+                        </div>
+                    `;
+                } else {
+                    resultsHtml = `
+                        <div class="alert alert-info">
+                            <strong>状态:</strong> ${result.status}
+                        </div>
+                    `;
+                }
+
+                document.getElementById('dockingResults').innerHTML = resultsHtml;
+                loadDockingHistory();
+                loadDashboardStats();
+            } catch (error) {
+                alert('对接失败: ' + error.message);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        async function loadDockingHistory() {
+            try {
+                const dockings = await apiRequest('/docking?limit=20');
+                const tbody = document.getElementById('dockingHistory');
+
+                if (dockings.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">暂无对接记录</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = dockings.map(d => `
+                    <tr>
+                        <td>#${d.protein_id}</td>
+                        <td>#${d.ligand_id}</td>
+                        <td>${d.binding_affinity?.toFixed(2) || '-'} kcal/mol</td>
+                        <td><span class="badge ${d.status === 'completed' ? 'bg-success' : d.status === 'failed' ? 'bg-danger' : 'bg-warning'}">${d.status}</span></td>
+                        <td>${new Date(d.created_at).toLocaleString('zh-CN')}</td>
+                        <td>
+                            <button class="btn btn-sm btn-outline-danger" onclick="deleteDocking(${d.id})">删除</button>
+                        </td>
+                    </tr>
+                `).join('');
+            } catch (error) {
+                console.error('Failed to load dockings:', error);
+            }
+        }
+
+        async function deleteDocking(id) {
+            if (!confirm('确定要删除此对接记录吗？')) return;
+            try {
+                await apiRequest(`/docking/${id}`, { method: 'DELETE' });
+                loadDockingHistory();
+                loadDashboardStats();
+            } catch (error) {
+                alert('删除失败: ' + error.message);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardStats();
+        });
+    </script>
+</body>
+</html>

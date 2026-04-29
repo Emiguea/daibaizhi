@@ -216,3 +216,31 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project specific
+protein_drug.db
+*.db
+*.db-journal
+
+# Data directories
+data/
+!data/.gitkeep
+
+# Model files
+*.pt
+*.pth
+*.ckpt
+
+# PDB and molecule files
+*.pdb
+*.pdbqt
+*.sdf
+*.mol
+*.mol2
+
+# Vina output
+*.out
+*.log
+
+# Config
+.env
